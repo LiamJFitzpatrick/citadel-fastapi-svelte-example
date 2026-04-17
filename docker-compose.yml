@@ -1,0 +1,32 @@
+services:
+  # A Local Inference Engine
+  llama-inference:
+    image: ghcr.io/ggml-org/llama.cpp:server
+    ports:
+      - "8080:8080"
+    command: >
+      -hf unsloth/Qwen3.5-0.8B-GGUF:UD-Q4_K_XL
+      --host 127.0.0.1
+      --port 8080
+      --ctx-size 2048
+      --threads 1
+
+  # FastAPI Backend
+  backend:
+    build: ./backend
+    ports:
+      - "8000:8000"
+    environment:
+      - INFERENCE_URL=http://llama-inference:8080/v1
+    depends_on:
+      - llama-inference
+
+  # Svelte Frontend
+  frontend:
+    build: ./frontend
+    ports:
+     - "5179:80"
+    environment:
+      - BACKEND_URL: http://host.containers.internal:8000
+    
+    

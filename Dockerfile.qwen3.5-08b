@@ -1,0 +1,29 @@
+# Stage 1: Download the model
+FROM alpine:latest AS downloader
+
+# Install curl
+RUN apk add --no-cache curl
+
+# Download the specific Qwen 3.5 model from Hugging Face
+# We use the direct "resolve" link to bypass any downloader logic issues
+RUN curl -L https://huggingface.co/unsloth/Qwen3.5-0.8B-GGUF/resolve/main/Qwen3.5-0.8B-UD-Q4_K_XL.gguf \
+    -o /model.gguf
+
+# Stage 2: Final image
+FROM ghcr.io/ggml-org/llama.cpp:server
+
+# Copy the model from the downloader stage
+COPY --from=downloader /model.gguf /models/qwen3.5-0.8b.gguf
+
+# Set environment variables so you don't have to pass them at runtime
+ENV LLAMA_ARG_MODEL=/models/qwen3.5-0.8b.gguf
+ENV LLAMA_ARG_HOST=0.0.0.0
+ENV LLAMA_ARG_PORT=8080
+ENV LLAMA_ARG_CTX_SIZE=2048
+
+# Expose the server port
+EXPOSE 8080
+
+# The entrypoint is already defined in the base image, 
+# so it will automatically use the ENV variables above.
+CMD ["--chat-template-kwargs", "{\"enable_thinking\": false}"]
