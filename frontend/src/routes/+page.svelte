@@ -37,10 +37,28 @@
         throw new Error(errorData.detail || "Failed to fetch response");
       }
 
-      const data = await response.json();
+      // Initialize assistant message
+      messages = [...messages, { role: "assistant", content: "" }];
       
-      // Add assistant reply to UI
-      messages = [...messages, { role: "assistant", content: data.reply }];
+      // Process streaming response
+      const reader = response.body.getReader();
+      const decoder = new TextDecoder("utf-8");
+      let accumulatedContent = "";
+      
+      while (true) {
+        const { done, value } = await reader.read();
+        if (done) break;
+        
+        const chunk = decoder.decode(value);
+        accumulatedContent += chunk;
+        
+        // Update the last message (assistant) with accumulated content
+        messages = [
+          ...messages.slice(0, messages.length - 1),
+          { role: "assistant", content: accumulatedContent }
+        ];
+      }
+      
     } catch (error) {
       console.error("Error:", error);
       messages = [...messages, { role: "system", content: `Error: ${error.message}` }];

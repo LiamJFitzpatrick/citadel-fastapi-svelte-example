@@ -1,8 +1,10 @@
 from fastapi import FastAPI, HTTPException
 from fastapi.middleware.cors import CORSMiddleware
+from fastapi.responses import StreamingResponse
 from pydantic import BaseModel
 from openai import AsyncOpenAI
 from typing import List, Dict
+import json
 
 app = FastAPI(title="Custom LLM Gateway")
 
@@ -31,12 +33,25 @@ async def chat_endpoint(request: ChatRequest):
             api_key=request.api_key if request.api_key else "sk-no-key-required" 
         )
 
-        response = await client.chat.completions.create(
-            model=request.model,
-            messages=request.messages,
+        # Create streaming response
+        async def generate_stream():
+            try:
+                stream = await client.chat.completions.create(
+                    model=request.model,
+                    messages=request.messages,
+                    stream=True
+                )
+                
+                async for chunk in stream:
+                    if chunk.choices[0].delta.content is not None:
+                        yield chunk.choices[0].delta.content
+            except Exception as e:
+                yield f"Error: {str(e)}"
+
+        return StreamingResponse(
+            generate_stream(),
+            media_type="text/plain"
         )
-        
-        return {"reply": response.choices[0].message.content}
 
     except Exception as e:
         raise HTTPException(status_code=500, detail=str(e))
